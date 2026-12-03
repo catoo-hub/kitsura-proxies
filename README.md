@@ -1,161 +1,66 @@
-<div align="center">
-    <div style="display:flex;justify-content:center;align-items:center; gap:4px;">
-        <img src="icon.png" width="18" height="18" alt="Kitsura VPN" style="margin: 0 10px;"/>
-        <span style="font-size:24px;font-weight:600">Kitsura Proxies Bot</span>
-    </div>
-    <br />
-    <p>Простой и эффективный Telegram бот для выдачи MTProxy ключей с автоматической балансировкой нагрузки и статистикой.</p>
-</div>
+# Kitsura Proxies Bot
 
-## ✨ Возможности
+[English](README.md) · [Русский](README-RU.md)
 
-- **Умная балансировка**: Бот автоматически выдает пользователю наименее загруженный прокси сервер.
-- **Статистика использования**: Отображает количество пользователей для каждого прокси.
-- **Защита от накрутки**: Счетчик использования увеличивается только для уникальных пользователей. Если пользователь берет один и тот же прокси дважды, счетчик не меняется.
-- **Админ-панель**: Удобное управление прямо из Telegram (`/admin`).
-  - Добавление новых прокси по ссылке.
-  - Включение/Отключение серверов.
-  - Просмотр активной статистики.
-  - Рассылка уведомлений пользователям при добавлении новых серверов.
-- **Списки прокси**: Возможность получить список всех доступных локаций с возможностью подключения.
+A Telegram bot for distributing existing MTProxy endpoints, with an aiogram 3 interface and SQLite storage. It does not create proxy servers or carry user traffic.
 
-## 🛠 Технологии
+## Features and limits
 
-- Python 3.11
-- aiogram 3.x (Асинхронный фреймворк для Telegram API)
-- aiosqlite (Асинхронная работа с SQLite)
-- Docker & Docker Compose
+- Selects an active proxy with the lowest recorded assignment count.
+- Counts each user–proxy pair once; this is assignment history, not live server load or bandwidth measurement.
+- Lists available locations and connection links.
+- `/admin` manages endpoints, activation, usage statistics, and optional user notifications.
 
-## 🚀 Установка и запуск
+The source implements a single bot process using long polling. Multiple instances and high-load behavior have not been established by a test suite in this repository.
 
-### Предварительные требования
+## Setup
 
-1.  Установите [Docker](https://www.docker.com/products/docker-desktop) и [Docker Compose](https://docs.docker.com/compose/install/).
-2.  Или Python 3.11+ (для локального запуска).
-3.  Получите токен бота у [@BotFather](https://t.me/BotFather).
-4.  Узнайте свой Telegram ID у [@userinfobot](https://t.me/userinfobot) (для прав админа).
+Use Docker Compose, or Python 3.11+ for a local process.
 
-### Настройка
-
-1.  Клонируйте репозиторий (если есть) или скачайте файлы.
-2.  Создайте файл `.env` в корне проекта (или отредактируйте существующий):
-
-```env
-BOT_TOKEN=ваш_токен_бота
-ADMIN_IDS=ваш_id_админа,еще_один_id
+```sh
+git clone https://github.com/catoo-hub/kitsura-proxies.git
+cd kitsura-proxies
+cp .env.example .env
 ```
 
-### Вариант 1: Запуск через Docker (Рекомендуется)
+Edit `.env` before starting:
 
-Это самый простой способ развернуть бота на сервере или локально.
+| Variable | Purpose |
+| --- | --- |
+| `BOT_TOKEN` | Bot token from [BotFather](https://t.me/BotFather); required. |
+| `ADMIN_IDS` | Comma-separated numeric Telegram IDs allowed to administer the bot. |
+| `DB_PATH` | Optional SQLite path; local default is `bot_database.db`. Compose sets `data/bot_database.db`. |
 
-1.  Соберите и запустите контейнер:
-    ```bash
-    docker compose up -d --build
-    # или используйте Makefile
-    make up
-    ```
-2.  Бот запустится, база данных будет создана в папке `data/bot_database.db`.
+Keep `.env` and the database private: the database stores Telegram identifiers and proxy connection details. Create the parent directory yourself when choosing a custom database path.
 
-**Полезные команды:**
+### Docker
 
-- `make logs` - Посмотреть логи.
-- `make down` - Остановить бота.
-- `make restart` - Перезапустить.
+```sh
+docker compose up -d --build
+docker compose logs -f bot
+```
 
-### Вариант 2: Локальный запуск (Python)
+The bind mount `./data:/app/data` keeps the database on the host. Back up `data/` before replacing or moving a deployment. `docker compose down` stops the bot; do not delete the data directory when upgrading.
 
-1.  Создайте виртуальное окружение:
-    ```bash
-    python -m venv venv
-    ```
-2.  Активируйте его:
-    - **Windows**: `.\venv\Scripts\Activate.ps1`
-    - **Linux/Mac**: `source venv/bin/activate`
-3.  Установите зависимости:
-    ```bash
-    pip install -r requirements.txt
-    ```
-4.  Запустите бота:
-    ```bash
-    python -m src.main
-    ```
-    _(На Windows можно просто запустить `run_bot.bat`)_
+### Local Python
 
-## ⚙️ Управление ботом
+```sh
+python -m venv venv
+```
 
-После запуска бота, напишите ему `/start`.
+Activate with `source venv/bin/activate` on Linux/macOS, or `./venv/Scripts/Activate.ps1` in PowerShell, then:
 
-**Панель администратора:**
-Введите команду `/admin`.
+```sh
+python -m pip install -r requirements.txt
+python -m src.main
+```
 
-- **Добавить прокси**: Отправьте боту стандартную ссылку-ключ MTProxy (например `https://t.me/proxy?server=...`). Укажите название локации.
-- **Уведомления**: При добавлении прокси бот предложит разослать уведомление всем пользователям.
-- **Управление**: Вы можете временно отключать прокси (снять галочку ✅), они исчезнут из выдачи, но останутся в базе.
+## Usage and structure
 
-## 📂 Структура проекта
+Send `/start` to the bot. An administrator can use `/admin` to add an existing MTProxy link and location; no endpoints are bundled.
 
-- `src/main.py`: Основной файл запуска и логики бота.
-- `src/database.py`: Работа с базой данных SQLite.
-- `src/config.py`: Конфигурация и загрузка переменных окружения.
-- `data/`: Папка для хранения базы данных (создается автоматически).
+- `src/main.py`: Telegram handlers and polling.
+- `src/database.py`: SQLite tables, assignment counters, and endpoint management.
+- `src/config.py`: `.env` loading, administrator IDs, and connection links.
 
-## 🤝 Контрибьютинг (Вклад в проект)
-
-<div align="center">
-
-### 💝 Мы ценим контрибьюторов!
-
-Ваш вклад делает **Kitsura Proxies** лучше для всех.
-
-</div>
-
-**🌟 Как можно помочь:**
-
-- 🐛 **Сообщать об ошибках** и предлагать улучшения
-- 💡 **Предлагать новые функции** и идеи
-- 🌍 **Помогать с переводом** на новые языки
-- 📝 **Улучшать документацию**
-- 🔧 **Вносить вклад в код** и исправлять баги
-
-**📖 С чего начать:**
-
-1. Прочитайте наше [Руководство по участию](./CONTRIBUTING.md)
-2. Проверьте [существующие Issues](https://github.com/catoo-hub/kitsura-proxies/issues) или создайте новый
-3. Сделайте Fork репозитория и создайте свою ветку
-4. Отправьте Pull Request с понятным описанием
-
-<div align="center">
-
-**🚀 Готовы внести вклад?** • **📖 Читать [CONTRIBUTING.md](./CONTRIBUTING.md)**
-
-</div>
-
-## Благодарности
-
-Этот проект был бы невозможен без этих замечательных инструментов:
-
-- [aiogram](https://github.com/aiogram/aiogram): Современный и быстрый фреймворк для Telegram Bot API.
-- [aiosqlite](https://github.com/omnilib/aiosqlite): Асинхронная работа с SQLite.
-- [Python](https://www.python.org/): Язык программирования, который делает всё проще.
-
-## 📄 Лицензия
-
-<div>
-
-### 🛡️ Открытый исходный код & Бесплатно
-
-**Kitsura Proxies** выпускается под лицензией **[GPL-3.0 License](./LICENSE.txt)**
-
-_Создаем инструменты конфиденциальности для всех и везде_
-
----
-
-<br />
-
-<div align="center">
-  <div style="display:flex;justify-content:center;align-items:center;"><img src="icon.png" width="18" height="18" alt="Kitsura VPN" style="margin: 0 10px;"/>
-  <strong>Сделано с ❤️ командой Kitsura Team</strong></div>
-  <br />
-  <b>🌟 Поставьте звезду на GitHub** • **🐛 Сообщить об ошибке</b>
-</div>
+[Contributing](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE.txt)
