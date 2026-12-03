@@ -5,3 +5,7 @@ __pycache__/
 .DS_Store
 bot_database.db
 data/
+
+# Local credentials; keep only the example configuration.
+.env.*
+!.env.example
